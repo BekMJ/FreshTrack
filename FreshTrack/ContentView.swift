@@ -12,7 +12,7 @@ struct ContentView: View {
     @State private var today = Date.now
 
     private enum Sheet: String, Identifiable {
-        case add, scan, receipt, alerts
+        case add, scan, receipt, alerts, kitchen
         var id: String { rawValue }
     }
 
@@ -76,6 +76,7 @@ struct ContentView: View {
                 case .scan: ItemEditView(item: nil, defaultLocation: filter ?? .fridge, startWithScanner: true)
                 case .receipt: ReceiptFlowView()
                 case .alerts: AlertSettingsView()
+                case .kitchen: KitchenSharingView()
                 }
             }
             .presentationBackground(FT.bg)
@@ -88,9 +89,14 @@ struct ContentView: View {
             if phase == .active {
                 today = .now
                 Reminders.refresh(context)
+                KitchenSync.shared.start()
+                Task { await KitchenSync.shared.fetchNow() }
             }
         }
-        .task { Reminders.refresh(context) }
+        .task {
+            Reminders.refresh(context)
+            KitchenSync.shared.start()
+        }
     }
 
     // MARK: - Header
@@ -102,7 +108,11 @@ struct ContentView: View {
                 .tracking(0.9)
                 .foregroundStyle(FT.ink2)
             Spacer()
-            RoundButton(systemImage: "bell", label: "Alert settings") { sheet = .alerts }
+            HStack(spacing: 10) {
+                RoundButton(systemImage: KitchenSync.shared.memberCount > 0 || KitchenSync.shared.mode != .own ? "person.2.fill" : "person.2",
+                            label: "Share kitchen") { sheet = .kitchen }
+                RoundButton(systemImage: "bell", label: "Alert settings") { sheet = .alerts }
+            }
         }
     }
 
@@ -223,8 +233,10 @@ struct ContentView: View {
     // MARK: - Actions
 
     private func remove(_ item: FoodItem) {
+        let uid = item.uid
         context.delete(item)
         try? context.save()
+        KitchenSync.shared.deleted(uid)
         Reminders.refresh(context)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
@@ -232,6 +244,7 @@ struct ContentView: View {
     private func snooze(_ item: FoodItem) {
         item.expiresOn = Calendar.current.date(byAdding: .day, value: 2, to: item.expiresOn) ?? item.expiresOn
         try? context.save()
+        KitchenSync.shared.changed(item)
         Reminders.refresh(context)
     }
 }

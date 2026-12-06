@@ -120,8 +120,10 @@ struct ItemEditView: View {
             Spacer()
             if let item {
                 Button("Delete") {
+                    let uid = item.uid
                     context.delete(item)
                     try? context.save()
+                    KitchenSync.shared.deleted(uid)
                     Reminders.refresh(context)
                     dismiss()
                 }
@@ -380,6 +382,7 @@ struct ItemEditView: View {
                                   shelfDays: max(1, target.daysLeft(from: .now)), in: context)
         }
         try? context.save()
+        KitchenSync.shared.changed(target)
         Reminders.refresh(context)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         dismiss()

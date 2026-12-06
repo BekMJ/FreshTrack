@@ -45,6 +45,8 @@ final class FoodItem {
     var expiresOn: Date = Date()
     var addedOn: Date = Date()
     var notes: String = ""
+    /// CloudKit bookkeeping (record version), so edits from two phones merge cleanly.
+    var ckSystemFields: Data? = nil
 
     init(name: String, location: StorageLocation, quantity: Int, expiresOn: Date, notes: String = "") {
         self.name = name

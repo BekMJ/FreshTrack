@@ -197,16 +197,19 @@ struct ReceiptFlowView: View {
     }
 
     private func addSelected() {
+        var added: [FoodItem] = []
         for line in lines where line.include {
             let name = line.name.trimmingCharacters(in: .whitespaces)
             guard !name.isEmpty else { continue }
             let item = FoodItem(name: name, location: line.location, quantity: line.quantity,
                                 expiresOn: ItemEditView.date(daysFromNow: line.days))
             context.insert(item)
+            added.append(item)
             KnownProduct.remember(key: KnownProduct.receiptKey(line.key), name: name,
                                   location: line.location, shelfDays: line.days, in: context)
         }
         try? context.save()
+        added.forEach(KitchenSync.shared.changed)
         Reminders.refresh(context)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         dismiss()
